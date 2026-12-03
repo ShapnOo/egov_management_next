@@ -1,0 +1,9 @@
+{
+  "name": "e-gov-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "./start.sh",
+    "build": "cd backend && npm run build && cd ../frontend && npm run build"
+  }
+}

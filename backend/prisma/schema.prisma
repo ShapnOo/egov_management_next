@@ -1,0 +1,388 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  EGOV_MANAGER
+  BD_EXECUTIVE
+  ANALYST
+  EXECUTIVE_VIEWER
+}
+
+enum AgencyEntityType {
+  MINISTRY_HQ
+  DIRECTORATE
+  CORPORATION
+  COMMISSION
+  TRUST
+  INSTITUTE
+  AUTONOMOUS
+  PRIVATE
+}
+
+enum PitchStance {
+  QUICK_WIN
+  HIGH_OPPORTUNITY
+  POLICY_TAILWIND
+  REVENUE_ONLY
+  WATCHLIST
+  DO_NOT_PITCH
+  NEUTRAL
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SoftwareCategory {
+  GOV_STANDARD
+  SHADOW_IT_GAP
+  LEGACY_PORTAL
+  CUSTOM_ERP
+  MOBILE_APP
+}
+
+enum SolutionStatus {
+  ACTIVE
+  PARTIAL
+  DEPRECATED
+  TENDER_AWARDED
+}
+
+enum MotherProjectStatus {
+  PROPOSED_DPP
+  APPROVED
+  ONGOING
+  REVISED
+  COMPLETED
+}
+
+enum OpportunityStage {
+  IDENTIFIED
+  QUALIFIED
+  CONTACTED
+  DEMO_PRESENTED
+  PROPOSAL_SENT
+  TENDER_EGP
+  NEGOTIATION
+  AWARDED
+  ON_HOLD
+  DROPPED
+}
+
+enum OpportunityType {
+  DPP_SOFTWARE
+  E_GP_TENDER
+  MYGOV_DIGITIZATION
+  CUSTOM_ERP
+  AI_ARCHIVE_MONITORING
+  OTHER
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ActivityType {
+  CALL
+  MEETING
+  DEMO
+  PROPOSAL_SUBMISSION
+  TENDER_PREBID
+  EMAIL
+  NOTE
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  fullNameBn   String?
+  role         UserRole   @default(BD_EXECUTIVE)
+  isActive     Boolean    @default(true)
+  avatarUrl    String?
+  employeeId   String?    @unique
+  employee     InternalEmployee? @relation(fields: [employeeId], references: [id])
+  preferences  UserTablePreference[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model InternalEmployee {
+  id               String    @id @default(uuid())
+  employeeCode     String    @unique
+  nameEn           String
+  nameBn           String?
+  employeeType     String?
+  departmentEn     String?
+  departmentBn     String?
+  sectionEn        String?
+  sectionBn        String?
+  unitCode         String?   @default("PSL")
+  jobTitleEn       String?
+  jobTitleBn       String?
+  grade            String?
+  officeMobile     String?
+  personalMobile   String?
+  email            String?
+  workingStatus    String    @default("Working")
+  employmentStatus String?
+  joiningDate      DateTime?
+  user             User?
+  ownedOpps        Opportunity[] @relation("OpportunityOwner")
+  teamMemberships  OpportunityTeam[]
+  activities       Activity[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Ministry {
+  id             String   @id @default(uuid())
+  nameEn         String   @unique
+  nameBn         String?
+  shortCode      String?  @unique
+  divisionNameEn String?
+  fyBudgetCrore  Decimal? @db.Decimal(14, 2)
+  portalUrl      String?
+  isActive       Boolean  @default(true)
+  agencies       Agency[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Agency {
+  id                    String           @id @default(uuid())
+  ministryId            String?
+  ministry              Ministry?        @relation(fields: [ministryId], references: [id])
+  nameEn                String
+  nameBn                String?
+  shortCode             String?
+  entityType            AgencyEntityType @default(DIRECTORATE)
+  portalUrl             String?
+  allPortalUrls         String?
+  headquartersAddress   String?
+  mygovServiceCount     Int              @default(0)
+  mygovIntegrationLabel String?
+  statusLabel           String?          @default("Active Agency")
+  targetProcuringOffice String?
+  intelligence          AgencyIntelligence?
+  solutions             AgencyExistingSolution[]
+  contacts              AgencyContact[]
+  motherProjects        MotherProject[]
+  opportunities         Opportunity[]
+  activities            Activity[]
+  deletedAt             DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@unique([nameEn, ministryId])
+}
+
+model SoftwareCatalog {
+  id                    String           @id @default(uuid())
+  name                  String           @unique
+  category              SoftwareCategory
+  vendorName            String?
+  isModernizationSignal Boolean          @default(false)
+  agencyLinks           AgencyExistingSolution[]
+  createdAt             DateTime         @default(now())
+}
+
+model AgencyExistingSolution {
+  id          String         @id @default(uuid())
+  agencyId    String
+  agency      Agency         @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  softwareId  String
+  software    SoftwareCatalog @relation(fields: [softwareId], references: [id], onDelete: Cascade)
+  solutionUrl String?
+  status      SolutionStatus @default(ACTIVE)
+  notes       String?
+
+  @@unique([agencyId, softwareId])
+}
+
+model AgencyIntelligence {
+  id                      String      @id @default(uuid())
+  agencyId                String      @unique
+  agency                  Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  serviceArea               String?
+  existingSolutionSummary   String?
+  existingSoftwareBreakdown String?
+  verifiedReferences        String?
+  proposedSolutionScope     String?
+  reusableProductLine       String?
+  priorityTier              String?
+  digitalMaturity           String?
+  fundingSignal             String?
+  procurementPath           String?
+  mandatoryIntegrations     String?
+  realityCheckNotes         String?
+  pitchStance             PitchStance @default(NEUTRAL)
+  riskLevel               RiskLevel   @default(LOW)
+  pitchDo                 String?
+  pitchDont               String?
+  verifiedYear            Int         @default(2026)
+  updatedAt               DateTime    @updatedAt
+}
+
+model AgencyContact {
+  id                String        @id @default(uuid())
+  agencyId          String
+  agency            Agency        @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  fullName          String?
+  designation       String?
+  additionalCharges String?
+  subUnitOrRoom     String?
+  officeAddress     String?
+  mobile            String?
+  landline          String?
+  email             String?
+  profileUrl        String?
+  isPrimaryFocal    Boolean       @default(false)
+  opportunities     Opportunity[]
+  activities        Activity[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model MotherProject {
+  id                     String              @id @default(uuid())
+  agencyId               String?
+  agency                 Agency?             @relation(fields: [agencyId], references: [id])
+  adpProjectCode         String?             @unique
+  titleBn                String
+  titleEn                String?
+  revisionLabel          String?
+  totalCostLakh          Decimal?            @db.Decimal(14, 2)
+  gobCostLakh            Decimal?            @db.Decimal(14, 2)
+  paCostLakh             Decimal?            @db.Decimal(14, 2)
+  softwareAllocationLakh Decimal?            @db.Decimal(14, 2)
+  fiscalYear             String?             @default("2026-27")
+  status                 MotherProjectStatus @default(ONGOING)
+  opportunities          Opportunity[]
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+}
+
+model Opportunity {
+  id                  String           @id @default(uuid())
+  opportunityCode     String           @unique
+  titleEn             String
+  titleBn             String?
+  agencyId            String
+  agency              Agency           @relation(fields: [agencyId], references: [id])
+  motherProjectId     String?
+  motherProject       MotherProject?   @relation(fields: [motherProjectId], references: [id])
+  primaryContactId    String?
+  primaryContact      AgencyContact?   @relation(fields: [primaryContactId], references: [id])
+  ownerEmployeeId     String?
+  ownerEmployee       InternalEmployee? @relation("OpportunityOwner", fields: [ownerEmployeeId], references: [id])
+  stage               OpportunityStage @default(IDENTIFIED)
+  opportunityType     OpportunityType  @default(OTHER)
+  estimatedBudgetLakh Decimal?         @db.Decimal(14, 2)
+  probabilityPct      Int              @default(20)
+  priority            PriorityLevel    @default(MEDIUM)
+  egpTenderId         String?
+  submissionDeadline  DateTime?
+  pitchAngle          String?
+  whyNowTrigger       String?
+  recommendedFirstStep String?
+  rankOrder           Int?
+  notes               String?
+  teamMembers         OpportunityTeam[]
+  activities          Activity[]
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+}
+
+model OpportunityTeam {
+  id             String           @id @default(uuid())
+  opportunityId  String
+  opportunity    Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       InternalEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  assignmentRole String           @default("MEMBER")
+
+  @@unique([opportunityId, employeeId])
+}
+
+model Activity {
+  id             String            @id @default(uuid())
+  agencyId       String?
+  agency         Agency?           @relation(fields: [agencyId], references: [id])
+  opportunityId  String?
+  opportunity    Opportunity?      @relation(fields: [opportunityId], references: [id])
+  contactId      String?
+  contact        AgencyContact?    @relation(fields: [contactId], references: [id])
+  employeeId     String?
+  employee       InternalEmployee? @relation(fields: [employeeId], references: [id])
+  activityType   ActivityType      @default(NOTE)
+  summary        String
+  outcome        String?
+  nextFollowUpAt DateTime?
+  isCompleted    Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model UserTablePreference {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tableKey       String
+  templateName   String   @default("Default")
+  isActive       Boolean  @default(true)
+  visibleColumns Json
+  columnOrder    Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  entityType String
+  entityId   String
+  action     String
+  beforeData Json?
+  afterData  Json?
+  createdAt  DateTime @default(now())
+}
+
+model ProductPitchLine {
+  id                  String   @id @default(uuid())
+  name                String   @unique
+  targetAgencies      String?
+  coreModules         String?
+  govtComplianceHooks String?
+  pitchStrategy       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model ReferenceSource {
+  id               String   @id @default(uuid())
+  refCode          String   @unique
+  agencyOrPlatform String
+  solutionVerified String
+  directUrl        String?
+  verificationType String?
+  bdNotes          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}

@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Next.js / TypeScript build outputs
+.next/
+**/.next/
+out/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+**/.DS_Store
